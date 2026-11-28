@@ -70,6 +70,7 @@ const state = {
   streamText: '',
   streamRole: '',
   speakGen: 0,
+  followup: null,
   memberFocus: ''
 };
 
@@ -622,6 +623,17 @@ function paintThread(stick) {
   }
   if (stick || near) host.scrollTop = host.scrollHeight;
 }
+function paintFollowup() {
+  const bar = $('followup');
+  const nudge = state.followup;
+  const conversation = active();
+  if (!nudge || !conversation || nudge.conversationId !== conversation.id) {
+    bar.hidden = true;
+    return;
+  }
+  $('followup-text').textContent = (nudge.label || '这件事') + '见分晓。要不要在 ' + nudge.date + ' 提醒你复盘一次？';
+  bar.hidden = false;
+}
 function emptyHint(conversation) {
   if (conversation.kind === 'group') return '把一件具体的事说给知几。想让紫微和奇门看同一张盘，点「请两位参看」。';
   if (conversation.memberIds[0] === 'ziwei') return '这里看长期倾向。时辰不详的地方，会直接说看不了。';
@@ -1098,6 +1110,7 @@ async function showActive() {
   await window.zhiji.selectConversation(conversation.id);
   state.snapshot = conversation.snapshotId ? await window.zhiji.getSnapshot(conversation.snapshotId) : null;
   paintShell();
+  paintFollowup();
 }
 async function selectConversation(id) {
   if (state.busy || id === state.activeId) return;
@@ -1340,6 +1353,12 @@ async function runTurn(options) {
     state.pending = null;
     if (ack === 'thanks') state.ajiPose = 'happy';
     state.recastIds.delete(conversation.id);
+    state.followup = null;
+    if (pending.task === 'read' && pending.matter) {
+      const nudge = ZhijiTurn.reminderOf(pending.matter, state.reminderDay || new Date().toISOString().slice(0, 10));
+      if (nudge) state.followup = Object.assign({ conversationId: conversation.id }, nudge);
+    }
+    paintFollowup();
   } catch (error) {
     state.failure = { code: 'bad', message: errorText(error) };
     state.ajiPose = 'sorry';
@@ -1830,7 +1849,7 @@ function clearReminderForm() {
   $('reminder-line').textContent = '';
   $('reminder-error').hidden = true;
 }
-async function openReminders() {
+async function openReminders(prefill) {
   $('model-pop').hidden = true;
   const data = await window.zhiji.listReminders();
   reminderCache = data.reminders || [];
@@ -1839,6 +1858,18 @@ async function openReminders() {
   fillReminderProfiles();
   if (reminderPicked && !reminderCache.some((item) => item.id === reminderPicked)) reminderPicked = '';
   if (!reminderPicked) clearReminderForm();
+  if (prefill && prefill.title) {
+    reminderPicked = '';
+    $('reminder-title').value = prefill.title;
+    $('reminder-date').value = prefill.date || state.reminderDay;
+    $('reminder-kind').value = prefill.kind || 'other';
+    $('reminder-note').value = prefill.note || '';
+    $('reminder-every').value = '0';
+    $('reminder-ahead').value = '0';
+    $('reminder-profile').value = state.reminderFilter || '';
+    syncReminderKind();
+    $('reminder-line').textContent = '复盘提醒：' + (prefill.label ? prefill.label + '，' : '') + '到 ' + prefill.date + ' 那天提你一次。';
+  }
   renderReminders();
   if (!$('reminders-dialog').open) $('reminders-dialog').showModal();
 }
@@ -1987,6 +2018,16 @@ function bind() {
   $('open-api').addEventListener('click', () => openApi().catch((error) => showFormError('api-error', error)));
   $('open-hf').addEventListener('click', () => window.open('https://huggingface.co/models?pipeline_tag=text-generation&sort=trending'));
   $('open-reminders').addEventListener('click', () => openReminders().catch((error) => showFormError('reminder-error', error)));
+  $('followup-save').addEventListener('click', () => {
+    const nudge = state.followup;
+    state.followup = null;
+    paintFollowup();
+    openReminders(nudge).catch((error) => showFormError('reminder-error', error));
+  });
+  $('followup-skip').addEventListener('click', () => {
+    state.followup = null;
+    paintFollowup();
+  });
   $('reminders-close').addEventListener('click', () => $('reminders-dialog').close());
   $('reminder-kind').addEventListener('change', syncReminderKind);
   $('reminder-filter').addEventListener('change', () => {

@@ -515,6 +515,21 @@ button.delivery { text-decoration: underline; text-underline-offset: 2px; }
 .failure .enter { width: auto; margin: 0 8px 0 0; padding: 6px 10px; }
 
 .composer-wrap { padding: 0 16px 14px; }
+
+/* 答完之后的一次性回访提示：这件事什么时候见分晓，要不要记到那天 */
+.followup {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 10px; padding: 10px 14px;
+  border: 1px solid var(--line); border-left: 2px solid var(--brand);
+  border-radius: 12px; background: var(--surface); box-shadow: var(--card-shadow);
+}
+.followup[hidden] { display: none; }
+.followup-text { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink); }
+.followup-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.followup-actions .text { font-size: 13px; }
+@media (max-width: 720px) {
+  .followup { flex-direction: column; align-items: flex-start; }
+}
 .mention-menu {
   position: absolute; left: 12px; bottom: calc(100% - 4px); z-index: 4;
   min-width: 140px; padding: 6px;

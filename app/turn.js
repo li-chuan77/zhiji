@@ -261,5 +261,49 @@
     return total > 0 && hit / total >= 0.6;
   }
 
-  return { resolveTurn, extractMatter, detectAngle, claimsUngroundedChart, asksPrepPrerequisite, inventsPercent, repeatsPrior, inventedChartTerms };
+  function isoDay(value) {
+    return new Date(value).toISOString().slice(0, 10);
+  }
+  function monthEnd(iso) {
+    const at = new Date(iso + 'T00:00:00Z');
+    return isoDay(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0));
+  }
+  function reminderOf(matter, today) {
+    const window = matter && matter.timeWindow;
+    if (!window) return null;
+    const now = /^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))
+      ? String(today)
+      : isoDay(Date.now());
+    const at = new Date(now + 'T00:00:00Z');
+    let date = '';
+    let label = '';
+    if (window === '今天') {
+      date = now;
+      label = '今天';
+    } else if (window === '下周') {
+      date = isoDay(at.getTime() + 7 * 86400000);
+      label = '下周';
+    } else if (window === '这个月') {
+      date = monthEnd(now);
+      label = '这个月月底';
+    } else if (window === '下个月') {
+      const first = isoDay(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1));
+      date = monthEnd(first);
+      label = '下个月月底';
+    } else if (window === '明年') {
+      date = isoDay(Date.UTC(at.getUTCFullYear() + 1, 11, 31));
+      label = '明年年底';
+    }
+    if (!date) return null;
+    const event = String((matter && matter.event) || '这件事');
+    return {
+      title: ('复盘 · ' + event).slice(0, 24),
+      date,
+      label,
+      kind: matter && matter.domain === 'study' ? 'exam' : 'other',
+      note: String((matter && matter.sourceText) || '').slice(0, 40)
+    };
+  }
+
+  return { resolveTurn, extractMatter, detectAngle, claimsUngroundedChart, asksPrepPrerequisite, inventsPercent, repeatsPrior, inventedChartTerms, reminderOf };
 });
